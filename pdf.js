@@ -38,14 +38,15 @@
         { columns: [slika ? { image: slika, width: 118 } : { text: window.FIRMA.naziv, bold: true, fontSize: 14 },
           { alignment: "right", stack: [{ text: "REVERS Br. " + r.broj, fontSize: 21, bold: true }, { text: "Datum: " + datum(r.datum), margin: [0, 2, 0, 0] }] }] },
         { canvas: [{ type: "line", x1: 0, y1: 0, x2: 511, y2: 0, lineWidth: 1.5, lineColor: "#b81c2e" }], margin: [0, 10, 0, 14] },
-        { text: ["Potvrđujem da sam od ", { text: r.klijent, bold: true }, " primio na servis za ", { text: window.FIRMA.servis, bold: true }, " sledeće:"], lineHeight: 1.3 },
-        { margin: [0, 2, 0, 8], fontSize: 9.5, stack: red("Kontakt", [r.kontakt, r.telefon, r.email].filter(Boolean).join(", ")) },
+        { text: ["Potvrđujem da sam od ", { text: r.klijent, bold: true }, " primio na servis za ", { text: window.FIRMA.servis, bold: true }, " sledeće:"], lineHeight: 1.3, margin: [0, 0, 0, 8] },
         { table: { headerRows: 1, dontBreakRows: true, widths: [28, "*", 60, 150], heights: i => i ? 21 : 26, body: telo }, layout: { hLineColor: () => "#777", vLineColor: () => "#777", hLineWidth: () => .6, vLineWidth: () => .6 } },
         { margin: [0, 8, 0, 0], stack: red("Opis kvara / napomena", r.opis) },
         { unbreakable: true, margin: [0, 75, 0, 0], columns: [potpis(r.izdao, "izdao"), potpis(r.odobrio, "odobrio"), potpis("", "primio (potpis i pečat)")] }
       ]
     };
     const blob = await new Promise((ok, ne) => { try { pdfMake.createPdf(def).getBlob(ok); } catch (e) { ne(e); } });
-    return new File([blob], "Revers-" + r.broj + ".pdf", { type: "application/pdf" });
+    // znakovi koje Windows ne dozvoljava u nazivu fajla se izbacuju
+    const ime = r.klijent.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().replace(/\.+$/, "").slice(0, 100) || "br. " + r.broj;
+    return new File([blob], "revers - " + ime + ".pdf", { type: "application/pdf" });
   };
 })();

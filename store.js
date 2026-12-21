@@ -36,7 +36,7 @@
     const d = (n, h) => { const x = new Date(); x.setDate(x.getDate() - n); x.setHours(h, 15, 0, 0); return x; };
     const l = (n, h, tip) => ({ t: d(n, h).toISOString(), tip, ko: "Primer Serviser", napomena: "" });
     const r = (broj, dana, status, klijent, naziv, sn, opis, istorija) => ({
-      broj, status, datum: d(dana, 9).toLocaleDateString("sv-SE"), klijent, kontakt: "Petar Primer", telefon: "", email: "klijent@example.com",
+      broj, status, datum: d(dana, 9).toLocaleDateString("sv-SE"), klijent,
       stavke: [{ naziv, sn, kolicina: 1 }], opis, izdao: "Primer Serviser", odobrio: "", istorija
     });
     return [
