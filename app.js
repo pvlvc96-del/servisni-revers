@@ -10,6 +10,14 @@
     sat: t => { const d = new Date(t); return `${dd(d.getHours())}:${dd(d.getMinutes())}`; }
   };
   const danas = () => { const d = new Date(); return `${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}`; };
+  // "21/12/2026", "21.12.2026." -> "2026-12-21"; neispravan datum -> ""
+  const uISO = s => {
+    const m = s.trim().match(/^(\d{1,2})[./\- ]+(\d{1,2})[./\- ]+(\d{4})\.?$/);
+    if (!m) return "";
+    const [, d, me, g] = m.map(Number), x = new Date(g, me - 1, d);
+    return x.getMonth() === me - 1 && x.getDate() === d && g >= 2000 ? `${g}-${dd(me)}-${dd(d)}` : "";
+  };
+  const kosa = iso => iso ? iso.split("-").reverse().join("/") : "";
   // "1.200,50" i "1200.5" su brojevi; prazno -> null; neispravno -> NaN
   const uBroj = s => {
     s = String(s).replace(/\s/g, "");
@@ -34,13 +42,13 @@
   function zaglavlje() {
     vrh.hidden = !ja;
     if (!ja) return;
-    vrh.innerHTML = `<div class="vrh-red"><a href="#/">Servisni revers<small>${esc(window.FIRMA.naziv)} · ${esc(ja.ime)}</small></a>${Store.proba ? "" : `<button id="odjava">Odjavi se</button>`}</div>
+    vrh.innerHTML = `<div class="vrh-red"><a href="#/" aria-label="Početna"><img src="logo.png" alt="${esc(window.FIRMA.naziv)}" height="36"><span>Servisni revers<small>${esc(ja.ime)}</small></span></a>${Store.proba ? "" : `<button id="odjava">Odjavi se</button>`}</div>
       ${Store.proba ? `<div class="proba">Probni režim: podaci su samo na ovom uređaju. Ne unosi prave klijente.</div>` : ""}`;
     const o = $("#odjava"); if (o) o.onclick = () => { mem.brisi(NACRT); Store.odjavi(); };
   }
 
   function prijava() {
-    app.innerHTML = `<form class="card prijava"><h1>Servisni revers</h1>
+    app.innerHTML = `<form class="card prijava"><img src="logo.png" alt="${esc(window.FIRMA.naziv)}"><h1>Servisni revers</h1>
       <label>Mejl<input name="m" type="email" autocomplete="username" required></label>
       <label>Lozinka<input name="l" type="password" autocomplete="current-password" required></label>
       <p class="greska" role="alert">${esc(greskaPrijave)}</p>
@@ -66,18 +74,23 @@
   }
 
   const poslednji = r => [...r.istorija].reverse().find(z => S[z.tip]) || r.istorija[0];
+  const dana = n => n === 0 ? "od danas" : `${n} ${n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"}`;
+  const naServisu = r => { const a = new Date(r.istorija[0].t), b = new Date(); return Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5); };
   function redovi() {
     const q = upit.trim().toLowerCase();
     const l = reversi.filter(r => (tab === "svi" || zavrsen(r) === (tab === "zavrseni")) && (!q || String(r.broj) === q ||
       [r.klijent, r.kontakt, r.telefon, r.opis, ...r.stavke.flatMap(s => [s.naziv, s.sn])].join(" ").toLowerCase().includes(q)));
     $("#rez").innerHTML = l.length ? `<ul class="lista">${l.map(r => `<li><a href="#/r/${r.broj}"><span class="br">${r.broj}</span>
       <span class="ko"><b>${esc(r.klijent)}</b><span>${esc(r.stavke.map(s => s.naziv + (s.sn ? " (" + s.sn + ")" : "")).join(", "))}</span></span>
-      <span class="desno">${st(r.status)}<br>${F.dan(poslednji(r).t)}</span></a></li>`).join("")}</ul>`
+      <span class="desno">${st(r.status)}<small>${zavrsen(r) ? F.dan(poslednji(r).t) : "na servisu " + dana(naServisu(r))}</small></span></a></li>`).join("")}</ul>`
       : `<p class="prazno">${q ? "Nema reversa za ovu pretragu." : tab === "zavrseni" ? "Još nema završenih reversa." : "Nema reversa. Klikni na „Novi revers“ da napraviš prvi."}</p>`;
   }
   function lista() {
     const n = t => reversi.filter(r => t === "svi" || zavrsen(r) === (t === "zavrseni")).length;
-    app.innerHTML = `<div class="alat"><input type="search" id="q" aria-label="Pretraga" placeholder="Broj, klijent, mašina, serijski broj" value="${esc(upit)}"><a class="btn" href="#/novi">+ Novi revers</a></div>
+    const mesec = danas().slice(0, 7), kad = r => { const d = new Date(poslednji(r).t); return `${d.getFullYear()}-${dd(d.getMonth() + 1)}`; };
+    app.innerHTML = `<section class="hero"><div class="hero-g"><h1>Mašine na servisu</h1><a class="btn crv" href="#/novi">+ Novi revers</a></div>
+        <div class="brojke"><div><b>${n("aktivni")}</b>trenutno na servisu</div><div><b>${reversi.filter(r => r.status === "kreiran").length}</b>čeka slanje klijentu</div><div><b>${reversi.filter(r => r.status === "vracen" && kad(r) === mesec).length}</b>vraćeno ovog meseca</div></div></section>
+      <div class="alat"><input type="search" id="q" aria-label="Pretraga" placeholder="Broj, klijent, mašina, serijski broj" value="${esc(upit)}"></div>
       <div class="tabovi">${[["aktivni", "Aktivni"], ["zavrseni", "Završeni"], ["svi", "Svi"]].map(([k, t]) => `<button data-t="${k}" aria-pressed="${tab === k}">${t} (${n(k)})</button>`).join("")}</div>
       <div id="rez"></div><button class="link" id="csv">Izvezi sve za Excel (CSV)</button>`;
     redovi();
@@ -87,9 +100,9 @@
   }
   function csv() {
     const c = v => { v = String(v ?? ""); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
-    const red = [["Broj", "Datum", "Status", "Klijent", "Kontakt", "Telefon", "Mejl", "Mašine", "Opis", "Izdao", "Odobrio", "Primio", "Istorija"]];
+    const red = [["Broj", "Datum", "Status", "Klijent", "Kontakt", "Telefon", "Mejl", "Mašine", "Opis", "Izdao", "Odobrio", "Istorija"]];
     reversi.forEach(r => red.push([r.broj, F.datum(r.datum), S[r.status], r.klijent, r.kontakt, r.telefon, r.email,
-      r.stavke.map(s => `${s.naziv}${s.sn ? " SN " + s.sn : ""} x${s.kolicina}`).join("; "), r.opis, r.izdao, r.odobrio, r.primio,
+      r.stavke.map(s => `${s.naziv}${s.sn ? " SN " + s.sn : ""} x${s.kolicina}`).join("; "), r.opis, r.izdao, r.odobrio,
       r.istorija.map(z => `${F.dan(z.t)} ${S[z.tip] || z.tip} (${z.ko})`).join("; ")]));
     preuzmi(new File(["\ufeff" + red.map(r => r.map(c).join(";")).join("\r\n")], `Reversi-${danas()}.csv`, { type: "text/csv" }));
   }
@@ -100,20 +113,20 @@
 
   function forma(stari) {
     const nacrt = stari ? null : mem.uzmi(NACRT);
-    const d = stari || nacrt || { datum: danas(), primio: Store.proba ? "" : ja.ime, stavke: [{}] };
+    const d = stari || nacrt || { datum: danas(), izdao: Store.proba ? "" : ja.ime, stavke: [{}] };
     const p = (ime, natpis, x = "", cls = "") => `<label class="${cls}">${natpis}<input name="${ime}" value="${esc(d[ime])}" ${x}></label>`;
     app.innerHTML = `<form novalidate><h1>${stari ? "Izmena reversa br. " + stari.broj : "Novi revers"}</h1>
       ${nacrt ? `<p>Vraćen je nesačuvan unos. <button type="button" class="link" id="isprazni">Isprazni formular</button></p>` : ""}
       <section class="card"><h2>Klijent</h2><div class="polja">
         ${p("klijent", "Primljeno od (firma ili ime) *", 'maxlength="150"', "ceo")}
         ${p("kontakt", "Kontakt osoba", 'maxlength="100"')}${p("telefon", "Telefon", 'type="tel" maxlength="40"')}
-        ${p("email", "Mejl klijenta", 'type="email" maxlength="120"')}${p("datum", "Datum *", 'type="date"')}</div></section>
+        ${p("email", "Mejl klijenta", 'type="email" maxlength="120"')}<label>Datum * <small>(dan/mesec/godina)</small><span class="datum"><input name="datum" inputmode="numeric" placeholder="dd/mm/gggg" maxlength="11" autocomplete="off" value="${esc(kosa(d.datum))}"><span class="kal"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 2v5M16 2v5"/></svg><input type="date" id="kal" aria-label="Izaberi datum iz kalendara" value="${esc(d.datum)}"></span></span></label></div></section>
       <section class="card"><h2>Mašine i oprema</h2><div id="stavke"></div><button type="button" class="btn sek" id="dodaj">+ Dodaj stavku</button></section>
       <section class="card"><label>Opis kvara / napomena<textarea name="opis" maxlength="1500">${esc(d.opis)}</textarea></label></section>
       <section class="card"><h2>Imena na dnu reversa</h2><div class="polja">
-        ${p("izdao", "Izdao (predaje mašinu)", 'maxlength="100"')}${p("primio", "Primio (serviser)", 'maxlength="100"')}${p("odobrio", "Odobrio", 'maxlength="100"')}</div></section>
+        ${p("izdao", "Izdao", 'maxlength="100"')}${p("odobrio", "Odobrio", 'maxlength="100"')}</div><p class="pom">„Primio“ ostaje prazno na PDF-u, za potpis i pečat klijenta.</p></section>
       <p class="greska" role="alert"></p>
-      <div class="akcije"><button class="btn" id="sacuvaj">${stari ? "Sačuvaj izmene" : "Napravi revers"}</button><a class="btn sek" href="${stari ? "#/r/" + stari.broj : "#/"}">Otkaži</a></div></form>`;
+      <div class="akcije"><button class="btn crv" id="sacuvaj">${stari ? "Sačuvaj izmene" : "Napravi revers"}</button><a class="btn sek" href="${stari ? "#/r/" + stari.broj : "#/"}">Otkaži</a></div></form>`;
     const f = $("form"), kut = $("#stavke"), polja = f.elements;
     const dodaj = (s = {}) => {
       const e = document.createElement("div"); e.className = "stavka";
@@ -125,13 +138,18 @@
       kut.append(e);
     };
     const sirovo = () => ({
-      ...Object.fromEntries(["klijent", "kontakt", "telefon", "email", "datum", "opis", "izdao", "primio", "odobrio"].map(k => [k, polja[k].value.trim()])),
+      ...Object.fromEntries(["klijent", "kontakt", "telefon", "email", "datum", "opis", "izdao", "odobrio"].map(k => [k, polja[k].value.trim()])),
+      datum: uISO(polja.datum.value),
       stavke: [...kut.children].map(e => { const v = k => $(`[data-p=${k}]`, e).value.trim(); return { naziv: v("naziv"), sn: v("sn"), kolicina: v("kolicina") }; })
     });
     const racun = () => { $("#dodaj").hidden = kut.children.length >= 13; }; // koliko redova ima obrazac
     const promena = () => { racun(); if (!stari) mem.stavi(NACRT, sirovo()); };
     d.stavke.forEach(s => dodaj(s)); racun();
     f.oninput = promena;
+    const kal = $("#kal");
+    kal.onclick = () => { try { kal.showPicker(); } catch (e) { /* stariji telefoni sami otvaraju kalendar */ } };
+    kal.oninput = () => { if (kal.value) polja.datum.value = kosa(kal.value); };
+    polja.datum.onchange = () => { const i = uISO(polja.datum.value); if (i) { polja.datum.value = kosa(i); kal.value = i; } };
     $("#dodaj").onclick = () => { dodaj(); promena(); $("input", kut.lastElementChild).focus(); };
     if (nacrt) $("#isprazni").onclick = () => { mem.brisi(NACRT); forma(); };
     f.onsubmit = async e => {
@@ -140,7 +158,7 @@
       const stop = (t, el) => { g.textContent = t; if (el) el.focus(); };
       if (!s.klijent) return stop("Upiši od koga je mašina primljena.", polja.klijent);
       if (s.email && !MEJL.test(s.email)) return stop("Mejl klijenta nije ispravan.", polja.email);
-      if (!s.datum) return stop("Izaberi datum.", polja.datum);
+      if (!s.datum) return stop("Datum nije ispravan. Upiši ga kao dan/mesec/godina, npr. " + kosa(danas()) + ".", polja.datum);
       for (let i = 0; i < s.stavke.length; i++) {
         const x = s.stavke[i], el = k => $(`[data-p=${k}]`, kut.children[i]), kol = uBroj(x.kolicina);
         if (!x.naziv) return stop(`Upiši naziv za stavku ${i + 1}.`, el("naziv"));
@@ -204,18 +222,22 @@
     const prvi = r.status === "kreiran", kraj = zavrsen(r);
     const raniji = [...r.istorija].reverse().filter(z => S[z.tip])[1];
     const nazad = prvi ? null : raniji ? raniji.tip : "kreiran";
-    app.innerHTML = `<div class="det-vrh"><h1>Revers br. ${r.broj}</h1>${st(r.status)}</div>
+    const red3 = ["kreiran", "poslat", "vracen"], gde = red3.indexOf(r.status);
+    const koraci = gde < 0 ? "" : `<ol class="koraci">${red3.map((k, i) => {
+      const z = i <= gde && [...r.istorija].reverse().find(x => x.tip === k);
+      return `<li class="${i <= gde ? "da" : ""}"${i === gde ? ' aria-current="step"' : ""}><i>${i <= gde ? "✓" : i + 1}</i><b>${esc(S[k])}</b><span>${z ? F.dan(z.t) : i < gde ? "preskočeno" : "sledi"}</span></li>`;
+    }).join("")}</ol>`;
+    app.innerHTML = `<section class="hero det-h"><a href="#/">← Svi reversi</a><div class="det-vrh"><h1>Revers br. ${r.broj}</h1>${st(r.status)}</div><p>${esc(r.klijent)}</p>${koraci}</section>
       <div class="akcije">
-        ${kraj ? "" : `<button class="btn ${prvi ? "" : "sek"}" id="obav">${prvi ? "Obavesti" : "Obavesti ponovo"}</button><button class="btn ${prvi ? "sek" : ""}" id="vrati">Vrati mašinu</button>`}
+        ${kraj ? "" : `<button class="btn ${prvi ? "crv" : "sek"}" id="obav">${prvi ? "Obavesti" : "Obavesti ponovo"}</button><button class="btn ${prvi ? "sek" : "crv"}" id="vrati">Vrati mašinu</button>`}
         <button class="btn sek" id="pdf">Preuzmi PDF</button>
         ${kraj ? "" : `<a class="btn sek" href="#/r/${r.broj}/izmeni">Izmeni podatke</a>`}</div>
-      <div class="det"><div><section class="card"><h2>Podaci</h2><dl>${red("Klijent", r.klijent)}${red("Kontakt", r.kontakt)}${red("Telefon", r.telefon)}${red("Mejl", r.email)}${red("Datum", F.datum(r.datum))}${red("Opis kvara", r.opis)}${red("Izdao", r.izdao)}${red("Primio", r.primio)}${red("Odobrio", r.odobrio)}</dl></section>
+      <div class="det"><div><section class="card"><h2>Podaci</h2><dl>${red("Klijent", r.klijent)}${red("Kontakt", r.kontakt)}${red("Telefon", r.telefon)}${red("Mejl", r.email)}${red("Datum", F.datum(r.datum))}${red("Opis kvara", r.opis)}${red("Izdao", r.izdao)}${red("Odobrio", r.odobrio)}</dl></section>
       <section class="card"><h2>Mašine i oprema</h2><table><thead><tr><th>Naziv</th><th class="n">Kol.</th><th>Serijski broj</th></tr></thead><tbody>
         ${r.stavke.map(s => `<tr><td>${esc(s.naziv)}</td><td class="n">${String(s.kolicina).replace(".", ",")}</td><td>${esc(s.sn)}</td></tr>`).join("")}</tbody></table></section></div>
       <section class="card"><h2>Istorija</h2><ol class="log">${r.istorija.map(z => `<li class="${S[z.tip] ? "" : "izmena"}"><b>${F.dan(z.t)}</b> ${esc(S[z.tip] || "izmenjeni podaci")}<span>${F.sat(z.t)}, ${esc(z.ko)}${z.napomena ? "<br>" + esc(z.napomena) : ""}</span></li>`).join("")}</ol>
         ${nazad ? `<button class="link" id="nazad">Pogrešan status? Vrati na „${esc(S[nazad])}“</button><br>` : ""}
-        ${kraj ? "" : `<button class="link" id="storno">Revers je napravljen greškom? Storniraj</button>`}</section></div>
-      <a class="link" href="#/">← Svi reversi</a>`;
+        ${kraj ? "" : `<button class="link" id="storno">Revers je napravljen greškom? Storniraj</button>`}</section></div>`;
     const klik = (id, fn) => { const e = $("#" + id); if (e) e.onclick = fn; };
     klik("obav", e => obavesti(r, "poslat", e.currentTarget));
     klik("vrati", e => obavesti(r, "vracen", e.currentTarget));

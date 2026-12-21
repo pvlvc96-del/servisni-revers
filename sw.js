@@ -1,6 +1,6 @@
 // Kad ima interneta uvek uzima najnoviju verziju; kes služi samo da se aplikacija otvori bez signala.
-const KES = "revers-v2";
-const FAJLOVI = ["./", "index.html", "style.css", "config.js", "store.js", "pdf.js", "app.js", "manifest.json", "icon-192.png",
+const KES = "revers-v4";
+const FAJLOVI = ["./", "index.html", "style.css", "config.js", "store.js", "pdf.js", "app.js", "manifest.json", "icon-192.png", "logo.png", "font-latin.woff2", "font-latin-ext.woff2",
   "vendor/supabase.js", "vendor/pdfmake.min.js", "vendor/vfs_fonts.js"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(KES).then(c => c.addAll(FAJLOVI))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys()

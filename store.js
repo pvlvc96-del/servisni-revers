@@ -37,7 +37,7 @@
     const l = (n, h, tip) => ({ t: d(n, h).toISOString(), tip, ko: "Primer Serviser", napomena: "" });
     const r = (broj, dana, status, klijent, naziv, sn, opis, istorija) => ({
       broj, status, datum: d(dana, 9).toLocaleDateString("sv-SE"), klijent, kontakt: "Petar Primer", telefon: "", email: "klijent@example.com",
-      stavke: [{ naziv, sn, kolicina: 1 }], opis, izdao: "Petar Primer", odobrio: "", primio: "Primer Serviser", istorija
+      stavke: [{ naziv, sn, kolicina: 1 }], opis, izdao: "Primer Serviser", odobrio: "", istorija
     });
     return [
       r(1, 75, "vracen", "Primer d.o.o.", "Mašina A (primer)", "SN-0001", "Redovan servis.", [l(75, 9, "kreiran"), l(74, 11, "poslat"), l(70, 14, "vracen")]),
