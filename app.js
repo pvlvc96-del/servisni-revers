@@ -66,10 +66,27 @@
       try { await Store.lozinka(m); javi("Ako nalog postoji, stići će mejl za novu lozinku."); } catch (x) { g.textContent = "Slanje nije uspelo. Pokušaj kasnije."; }
     };
   }
-  function novaLozinka() {
+  function novaLozinka(prva) {
     vrh.hidden = true;
-    app.innerHTML = `<form class="card prijava"><h1>Nova lozinka</h1><label>Nova lozinka <small>(bar 10 znakova)</small><input name="l" type="password" autocomplete="new-password" minlength="10" required></label><p class="greska" role="alert"></p><button class="btn" style="width:100%">Sačuvaj lozinku</button></form>`;
-    $("form").onsubmit = async e => { e.preventDefault(); try { await Store.novaLozinka(e.target.l.value); } catch (x) { $(".greska").textContent = "Lozinka nije sačuvana. Zatraži nov link i izaberi drugu lozinku."; } };
+    app.innerHTML = `<form class="card prijava"><img src="logo.png" alt="${esc(window.FIRMA.naziv)}"><h1>${prva ? "Promeni početnu lozinku" : "Nova lozinka"}</h1>
+      ${prva ? `<p>Ovo je tvoja prva prijava. Pre rada izaberi svoju lozinku, koju znaš samo ti.</p>` : ""}
+      <label>Nova lozinka <small>(bar 10 znakova)</small><input name="l" type="password" autocomplete="new-password" minlength="10" required></label>
+      <label>Ponovi novu lozinku<input name="l2" type="password" autocomplete="new-password" required></label>
+      <p class="greska" role="alert"></p><button class="btn crv" style="width:100%">Sačuvaj lozinku</button>
+      <button type="button" class="link" id="odjava2">Odjavi se</button></form>`;
+    const f = $("form"), g = $(".greska", f);
+    $("#odjava2").onclick = () => Store.odjavi();
+    f.onsubmit = async e => {
+      e.preventDefault(); g.textContent = "";
+      if (f.l.value.length < 10) { g.textContent = "Lozinka mora imati bar 10 znakova."; return f.l.focus(); }
+      if (f.l.value !== f.l2.value) { g.textContent = "Lozinke se ne poklapaju."; return f.l2.focus(); }
+      const b = $(".btn", f); b.disabled = true;
+      try { await Store.novaLozinka(f.l.value); }
+      catch (x) {
+        g.textContent = /different|same/i.test(x.message) ? "Nova lozinka mora biti drugačija od početne." : /weak|short|characters/i.test(x.message) ? "Lozinka je preslaba. Izaberi dužu ili složeniju." : "Lozinka nije sačuvana. Proveri internet i pokušaj ponovo.";
+        b.disabled = false;
+      }
+    };
   }
 
   const poslednji = r => [...r.istorija].reverse().find(z => S[z.tip]) || r.istorija[0];
@@ -263,7 +280,7 @@
   addEventListener("hashchange", () => prikaz(false));
   Store.start(s => {
     ja = s.korisnik; reversi = null;
-    if (s.novaLozinka) return novaLozinka();
+    if (s.novaLozinka) return novaLozinka(s.prva);
     if (s.greska) greskaPrijave = s.greska;
     prikaz(false);
     if (ja) Store.prati(l => { const prvi = !reversi; reversi = l.sort((a, b) => b.broj - a.broj); prikaz(!prvi); },

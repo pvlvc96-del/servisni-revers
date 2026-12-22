@@ -75,13 +75,14 @@
       proba: false,
       start(cb) {
         const obrada = async (dogadjaj, s) => {
-          if (dogadjaj === "PASSWORD_RECOVERY") return cb({ korisnik: null, novaLozinka: true });
+          if (dogadjaj === "PASSWORD_RECOVERY") { uid = s.user.id; return cb({ korisnik: null, novaLozinka: true }); }
           if (!s) { uid = null; ugasi(); return cb({ korisnik: null }); }
           if (uid === s.user.id) return; // samo osvežen token
           uid = s.user.id;
-          const { data, error } = await sb.from("korisnici").select("ime").eq("uid", uid).maybeSingle();
+          const { data, error } = await sb.from("korisnici").select("ime,promeni_lozinku").eq("uid", uid).maybeSingle();
           if (error) { uid = null; return cb({ korisnik: null, greska: "Ne mogu da proverim nalog. Proveri internet i otvori aplikaciju ponovo." }); }
           if (!data) { cb({ korisnik: null, greska: "Ovaj nalog nema pristup reversima." }); return sb.auth.signOut(); }
+          if (data.promeni_lozinku) return cb({ korisnik: null, novaLozinka: true, prva: true });
           ja = { ime: data.ime, mejl: s.user.email };
           cb({ korisnik: ja });
         };
@@ -90,7 +91,12 @@
       },
       async prijava(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; },
       async lozinka(m) { const { error } = await sb.auth.resetPasswordForEmail(m, { redirectTo: location.origin + location.pathname }); if (error) throw error; },
-      async novaLozinka(password) { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; location.replace(location.pathname); },
+      async novaLozinka(password) {
+        const { error } = await sb.auth.updateUser({ password });
+        if (error) throw error;
+        provera(await sb.rpc("lozinka_promenjena"));
+        location.replace(location.pathname);
+      },
       async odjavi() { ugasi(); await sb.auth.signOut({ scope: "local" }); location.replace(location.pathname); },
       prati(cb, err) {
         slusalac = cb; osvezi().catch(err);
