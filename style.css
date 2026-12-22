@@ -67,7 +67,7 @@ label small{font-weight:400;color:var(--muted)}
 .koraci .da{color:#fff}.koraci .da i{background:var(--red);color:#fff}.koraci li.da+li.da:before{background:var(--red)}
 .prazno{text-align:center;color:var(--muted);padding:36px 12px}
 .stavka{border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:10px}
-.stavka-g{display:grid;grid-template-columns:2fr .6fr 1.4fr;gap:10px}
+.stavka-g{display:grid;grid-template-columns:2fr .6fr 1.2fr 1.1fr;gap:10px}
 .stavka-d{display:flex;justify-content:flex-end;font-size:14px;color:var(--muted)}
 .det-vrh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}.det-vrh h1{margin:0}
 .akcije{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
