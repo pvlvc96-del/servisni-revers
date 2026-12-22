@@ -1,12 +1,6 @@
 // PODEŠAVANJA APLIKACIJE
-// Dok je SUPABASE = null, aplikacija radi u PROBNOM režimu:
-// podaci ostaju samo na tom uređaju.
-// Za pravi rad zameni null podacima iz Supabase projekta (vidi UPUTSTVO.md):
-//
-// window.SUPABASE = { url: "https://xxxx.supabase.co", kljuc: "sb_publishable_..." };
-//
-// Ovde ide SAMO "publishable" (ili "anon") ključ. NIKAD "secret" / "service_role".
-window.SUPABASE = null;
+// Veza sa Supabase bazom. Ovde ide SAMO "publishable" ključ, NIKAD "secret" / "service_role".
+window.SUPABASE = { url: "https://wdfnistefesobtutrjse.supabase.co", kljuc: "sb_publishable_h288s-iDzCQHPg9DHOVJpw_i-vNlchV" };
 
 window.FIRMA = {
   naziv: "Master Team doo",
